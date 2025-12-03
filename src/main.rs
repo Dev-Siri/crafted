@@ -1,6 +1,6 @@
 use std::env::{self};
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 
 use crate::runner::Runner;
 
@@ -12,9 +12,13 @@ async fn main() -> Result<()> {
     let runner = Runner::new();
 
     if args.len() > 1 {
-        runner.run_file()?;
+        let Some(path) = args.get(0) else {
+            bail!("Source file path is empty.")
+        };
+
+        runner.run_file(path).await?;
     } else {
-        runner.run_prompt()?;
+        runner.run_prompt().await?;
     }
 
     Ok(())
