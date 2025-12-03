@@ -6,6 +6,8 @@ use tokio::{
     io::{self, AsyncBufReadExt, BufReader},
 };
 
+use crate::lexer::Lexer;
+
 pub struct Runner;
 
 trait Execute {
@@ -49,6 +51,12 @@ impl Runner {
 
 impl Execute for Runner {
     fn execute(&self, source: String) -> Result<()> {
+        let tokens = Lexer::scan(source)?;
+
+        for token in tokens {
+            println!("{:#?}", token);
+        }
+
         Ok(())
     }
 }

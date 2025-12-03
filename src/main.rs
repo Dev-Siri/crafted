@@ -4,7 +4,9 @@ use anyhow::{Result, bail};
 
 use crate::runner::Runner;
 
+mod lexer;
 mod runner;
+mod token;
 
 #[tokio::main]
 async fn main() -> Result<()> {
