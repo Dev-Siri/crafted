@@ -40,8 +40,11 @@ impl Lexer {
 }
 
 trait Lex {
+    fn peek_next(&self) -> char;
+    fn lex_number(&mut self) -> Result<Token>;
+    fn lex_string(&mut self) -> Result<Token>;
     fn is_end(&self) -> bool;
-    fn consume(&mut self) -> Option<char>;
+    fn consume(&mut self) -> char;
     fn create_token(&self, token_type: TokenType, literal: Option<Literal>) -> Token;
     fn scan_token(&mut self) -> Result<Option<Token>>;
     fn match_char(&mut self, expected: char) -> bool;
@@ -53,9 +56,9 @@ impl Lex for Lexer {
         self.current >= self.source.len()
     }
 
-    fn consume(&mut self) -> Option<char> {
+    fn consume(&mut self) -> char {
         self.current += 1;
-        self.source.chars().nth(self.current - 1)
+        self.source.chars().nth(self.current - 1).unwrap_or('\0')
     }
 
     fn create_token(&self, token_type: TokenType, literal: Option<Literal>) -> Token {
@@ -69,9 +72,7 @@ impl Lex for Lexer {
     }
 
     fn scan_token(&mut self) -> Result<Option<Token>> {
-        let Some(c) = self.consume() else {
-            return Ok(None);
-        };
+        let c = self.consume();
 
         Ok(match c {
             ' ' | '\r' | '\t' => None,
@@ -135,7 +136,14 @@ impl Lex for Lexer {
                     Some(self.create_token(TokenType::Slash, None))
                 }
             }
-            _ => bail!("Unexpected character at line {}", self.line),
+            '"' => Some(self.lex_string()?),
+            ch => {
+                if ch.is_numeric() {
+                    return Ok(Some(self.lex_number()?));
+                }
+
+                bail!("Unexpected character at line {}", self.line)
+            }
         })
     }
 
@@ -158,5 +166,55 @@ impl Lex for Lexer {
         }
 
         self.source.chars().nth(self.current).unwrap_or('\0')
+    }
+
+    fn peek_next(&self) -> char {
+        if self.current + 1 >= self.source.len() {
+            return '\0';
+        }
+
+        self.source.chars().nth(self.current + 1).unwrap_or('\0')
+    }
+
+    fn lex_string(&mut self) -> Result<Token> {
+        while self.peek() != '"' && !self.is_end() {
+            if self.peek() == '\n' {
+                self.line += 1;
+            }
+            self.consume();
+        }
+
+        if self.is_end() {
+            bail!("Unterminated string at line {}", self.line);
+        }
+
+        // The closing " of the string.
+        self.consume();
+        let literal_value = &self.source[self.start - 1..self.current - 1];
+        Ok(self.create_token(
+            TokenType::String,
+            Some(Literal::StringLiteral(literal_value.to_owned())),
+        ))
+    }
+
+    fn lex_number(&mut self) -> Result<Token> {
+        while self.peek().is_numeric() && !self.is_end() {
+            self.consume();
+        }
+
+        if self.peek() == '.' && self.peek_next().is_numeric() {
+            self.consume();
+
+            while self.peek().is_numeric() {
+                self.consume();
+            }
+        }
+
+        let literal_value = self.source[self.start..self.current].trim().to_owned();
+
+        Ok(self.create_token(
+            TokenType::Number,
+            Some(Literal::NumberLiteral(literal_value.parse()?)),
+        ))
     }
 }
