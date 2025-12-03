@@ -196,7 +196,7 @@ impl Lex for Lexer {
 
         // The closing " of the string.
         self.consume();
-        let literal_value = &self.source[self.start - 1..self.current - 1];
+        let literal_value = &self.source[self.start + 1..self.current - 1];
         Ok(self.create_token(
             TokenType::String,
             Some(Value::String(literal_value.to_owned())),

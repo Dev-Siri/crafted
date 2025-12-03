@@ -61,7 +61,7 @@ impl Execute for Runner {
         let mut parser = Parser::new(tokens);
         let parsed = parser.parse()?;
 
-        println!("{:#?}", parsed);
+        println!("{:#?}", parsed.eval());
 
         Ok(())
     }
