@@ -51,7 +51,9 @@ impl Runner {
 
 impl Execute for Runner {
     fn execute(&self, source: String) -> Result<()> {
-        let tokens = Lexer::scan(source)?;
+        let mut lexer = Lexer::new(source);
+
+        let tokens = lexer.scan()?;
 
         for token in tokens {
             println!("{:#?}", token);

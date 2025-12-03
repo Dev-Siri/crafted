@@ -44,3 +44,17 @@ pub enum TokenType {
     While,
     Eof,
 }
+
+#[derive(Debug, Clone)]
+pub enum Literal {
+    StringLiteral(String),
+    NumberLiteral(f64),
+}
+
+#[derive(Debug, Clone)]
+pub struct Token {
+    pub token_type: TokenType,
+    pub line: u32,
+    pub text: String,
+    pub literal: Option<Literal>,
+}
