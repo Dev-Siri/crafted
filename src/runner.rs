@@ -58,10 +58,6 @@ impl Execute for Runner {
 
         let tokens = lexer.scan()?;
 
-        for token in &tokens {
-            println!("{:#?}", token);
-        }
-
         let mut parser = Parser::new(tokens);
         let parsed = parser.parse()?;
 

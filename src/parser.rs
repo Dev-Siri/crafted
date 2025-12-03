@@ -213,7 +213,7 @@ impl Parse for Parser {
 
         if self.match_types(&[TokenType::LeftParen]) {
             let expr = self.expression()?;
-            self.consume_expect(TokenType::RightBrace, "Expected ')' after expression")?;
+            self.consume_expect(TokenType::RightParen, "Expected ')' after expression")?;
             return Ok(Expr::Grouping(GroupingExpr {
                 expression: Box::new(expr),
             }));
