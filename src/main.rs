@@ -4,6 +4,7 @@ use anyhow::{Result, bail};
 
 use crate::runner::Runner;
 
+mod expr;
 mod lexer;
 mod runner;
 mod token;
