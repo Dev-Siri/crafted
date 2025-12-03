@@ -4,7 +4,6 @@ use crate::token::{Literal, Token, TokenType};
 
 pub struct Lexer {
     source: String,
-    tokens: Vec<Token>,
     start: usize,
     current: usize,
     line: u32,
@@ -14,34 +13,39 @@ impl Lexer {
     pub fn new(source: String) -> Self {
         Self {
             source,
-            tokens: vec![],
             start: 0,
             current: 0,
             line: 1,
         }
     }
 
-    pub fn scan(&mut self) -> Result<&Vec<Token>> {
+    pub fn scan(&mut self) -> Result<Vec<Token>> {
+        let mut tokens: Vec<Token> = vec![];
         while !self.is_end() {
             self.start = self.current;
-            self.scan_token()?;
+
+            if let Some(token) = self.scan_token()? {
+                tokens.push(token);
+            }
         }
 
-        self.tokens.push(Token {
+        tokens.push(Token {
             token_type: TokenType::Eof,
             text: "".to_string(),
             line: self.line,
             literal: None,
         });
-        Ok(&self.tokens)
+        Ok(tokens)
     }
 }
 
 trait Lex {
     fn is_end(&self) -> bool;
     fn consume(&mut self) -> Option<char>;
-    fn add_token(&mut self, token_type: TokenType, literal: Option<Literal>);
-    fn scan_token(&mut self) -> Result<()>;
+    fn create_token(&self, token_type: TokenType, literal: Option<Literal>) -> Token;
+    fn scan_token(&mut self) -> Result<Option<Token>>;
+    fn match_char(&mut self, expected: char) -> bool;
+    fn peek(&self) -> char;
 }
 
 impl Lex for Lexer {
@@ -54,35 +58,105 @@ impl Lex for Lexer {
         self.source.chars().nth(self.current - 1)
     }
 
-    fn add_token(&mut self, token_type: TokenType, literal: Option<Literal>) {
+    fn create_token(&self, token_type: TokenType, literal: Option<Literal>) -> Token {
         let text = self.source[self.start..self.current].to_owned();
-        self.tokens.push(Token {
+        Token {
             token_type,
             line: self.line,
             text,
             literal,
-        });
+        }
     }
 
-    fn scan_token(&mut self) -> Result<()> {
+    fn scan_token(&mut self) -> Result<Option<Token>> {
         let Some(c) = self.consume() else {
-            return Ok(());
+            return Ok(None);
         };
 
-        match c {
-            '(' => self.add_token(TokenType::LeftParen, None),
-            ')' => self.add_token(TokenType::RightParen, None),
-            '{' => self.add_token(TokenType::LeftBrace, None),
-            '}' => self.add_token(TokenType::RightBrace, None),
-            ',' => self.add_token(TokenType::Comma, None),
-            '.' => self.add_token(TokenType::Dot, None),
-            '-' => self.add_token(TokenType::Minus, None),
-            '+' => self.add_token(TokenType::Plus, None),
-            ';' => self.add_token(TokenType::Semicolon, None),
-            '*' => self.add_token(TokenType::Star, None),
+        Ok(match c {
+            ' ' | '\r' | '\t' => None,
+            '\n' => {
+                self.current += 1;
+                None
+            }
+            '(' => Some(self.create_token(TokenType::LeftParen, None)),
+            ')' => Some(self.create_token(TokenType::RightParen, None)),
+            '{' => Some(self.create_token(TokenType::LeftBrace, None)),
+            '}' => Some(self.create_token(TokenType::RightBrace, None)),
+            ',' => Some(self.create_token(TokenType::Comma, None)),
+            '.' => Some(self.create_token(TokenType::Dot, None)),
+            '-' => Some(self.create_token(TokenType::Minus, None)),
+            '+' => Some(self.create_token(TokenType::Plus, None)),
+            ';' => Some(self.create_token(TokenType::Semicolon, None)),
+            '*' => Some(self.create_token(TokenType::Star, None)),
+            '!' => {
+                let token_type = if self.match_char('=') {
+                    TokenType::BangEqual
+                } else {
+                    TokenType::Bang
+                };
+
+                Some(self.create_token(token_type, None))
+            }
+            '=' => {
+                let token_type = if self.match_char('=') {
+                    TokenType::EqualEqual
+                } else {
+                    TokenType::Equal
+                };
+
+                Some(self.create_token(token_type, None))
+            }
+            '<' => {
+                let token_type = if self.match_char('=') {
+                    TokenType::LessEqual
+                } else {
+                    TokenType::Less
+                };
+
+                Some(self.create_token(token_type, None))
+            }
+            '>' => {
+                let token_type = if self.match_char('=') {
+                    TokenType::GreaterEqual
+                } else {
+                    TokenType::Greater
+                };
+
+                Some(self.create_token(token_type, None))
+            }
+            '/' => {
+                if self.match_char('/') {
+                    while self.peek() != '\n' && !self.is_end() {
+                        self.consume();
+                    }
+                    return Ok(None);
+                } else {
+                    Some(self.create_token(TokenType::Slash, None))
+                }
+            }
             _ => bail!("Unexpected character at line {}", self.line),
+        })
+    }
+
+    fn match_char(&mut self, expected: char) -> bool {
+        if self.is_end() {
+            return false;
         }
 
-        Ok(())
+        if self.source.chars().nth(self.current) != Some(expected) {
+            return false;
+        }
+
+        self.current += 1;
+        true
+    }
+
+    fn peek(&self) -> char {
+        if self.is_end() {
+            return '\0';
+        }
+
+        self.source.chars().nth(self.current).unwrap_or('\0')
     }
 }

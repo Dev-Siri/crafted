@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use anyhow::{Ok, Result};
+use anyhow::Result;
 use tokio::{
     fs,
     io::{self, AsyncBufReadExt, BufReader},
@@ -42,7 +42,10 @@ impl Runner {
                 break;
             }
 
-            self.execute(line.clone())?;
+            match self.execute(line.clone()) {
+                Ok(_) => {}
+                Err(err) => println!("Error: {}", err.to_string()),
+            };
         }
 
         Ok(())
