@@ -1,12 +1,15 @@
 use anyhow::{Result, bail};
 
-use crate::token::{Literal, Token, TokenType, match_identifier_to_keywords};
+use crate::{
+    expr::Value,
+    token::{Token, TokenType, match_identifier_to_keywords},
+};
 
 pub struct Lexer {
     source: String,
     start: usize,
     current: usize,
-    line: u32,
+    line: usize,
 }
 
 impl Lexer {
@@ -46,7 +49,7 @@ trait Lex {
     fn lex_string(&mut self) -> Result<Token>;
     fn is_end(&self) -> bool;
     fn consume(&mut self) -> char;
-    fn create_token(&self, token_type: TokenType, literal: Option<Literal>) -> Token;
+    fn create_token(&self, token_type: TokenType, literal: Option<Value>) -> Token;
     fn scan_token(&mut self) -> Result<Option<Token>>;
     fn match_char(&mut self, expected: char) -> bool;
     fn peek(&self) -> char;
@@ -62,7 +65,7 @@ impl Lex for Lexer {
         self.source.chars().nth(self.current - 1).unwrap_or('\0')
     }
 
-    fn create_token(&self, token_type: TokenType, literal: Option<Literal>) -> Token {
+    fn create_token(&self, token_type: TokenType, literal: Option<Value>) -> Token {
         let text = self.source[self.start..self.current].to_owned();
         Token {
             token_type,
@@ -90,7 +93,7 @@ impl Lex for Lexer {
             '-' => Some(self.create_token(TokenType::Minus, None)),
             '+' => Some(self.create_token(TokenType::Plus, None)),
             ';' => Some(self.create_token(TokenType::Semicolon, None)),
-            '*' => Some(self.create_token(TokenType::Star, None)),
+            '*' => Some(self.create_token(TokenType::Asterisk, None)),
             '!' => {
                 let token_type = if self.match_char('=') {
                     TokenType::BangEqual
@@ -196,7 +199,7 @@ impl Lex for Lexer {
         let literal_value = &self.source[self.start - 1..self.current - 1];
         Ok(self.create_token(
             TokenType::String,
-            Some(Literal::StringLiteral(literal_value.to_owned())),
+            Some(Value::String(literal_value.to_owned())),
         ))
     }
 
@@ -217,7 +220,7 @@ impl Lex for Lexer {
 
         Ok(self.create_token(
             TokenType::Number,
-            Some(Literal::NumberLiteral(literal_value.parse()?)),
+            Some(Value::Number(literal_value.parse()?)),
         ))
     }
 

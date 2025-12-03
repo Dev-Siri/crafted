@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 
-use crate::token::{Literal, Token, TokenType};
+use crate::token::{Token, TokenType};
 
 #[derive(Debug, Clone)]
 pub enum Expr {
@@ -24,7 +24,7 @@ pub struct GroupingExpr {
 
 #[derive(Debug, Clone)]
 pub struct LiteralExpr {
-    pub value: Literal,
+    pub value: Value,
 }
 
 #[derive(Debug, Clone)]
@@ -37,15 +37,14 @@ pub struct UnaryExpr {
 pub enum Value {
     String(String),
     Number(f64),
+    Bool(bool),
+    Nil,
 }
 
 impl Expr {
     fn eval(&self) -> Result<Value> {
         Ok(match self {
-            Expr::Literal(v) => match v.value.clone() {
-                Literal::StringLiteral(string) => Value::String(string),
-                Literal::NumberLiteral(number) => Value::Number(number),
-            },
+            Expr::Literal(v) => v.value.clone(),
             Expr::Unary(u) => match u.operator.token_type {
                 TokenType::Minus => match u.right.eval()? {
                     Value::Number(number) => Value::Number(-number),

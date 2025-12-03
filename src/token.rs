@@ -1,4 +1,6 @@
-#[derive(Debug, Clone, Copy)]
+use crate::expr::Value;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TokenType {
     // Single-character tokens.
     LeftParen,
@@ -11,7 +13,7 @@ pub enum TokenType {
     Plus,
     Semicolon,
     Slash,
-    Star,
+    Asterisk,
     // One or two character tokens.
     Bang,
     BangEqual,
@@ -46,17 +48,11 @@ pub enum TokenType {
 }
 
 #[derive(Debug, Clone)]
-pub enum Literal {
-    StringLiteral(String),
-    NumberLiteral(f64),
-}
-
-#[derive(Debug, Clone)]
 pub struct Token {
     pub token_type: TokenType,
-    pub line: u32,
+    pub line: usize,
     pub text: String,
-    pub literal: Option<Literal>,
+    pub literal: Option<Value>,
 }
 
 pub fn match_identifier_to_keywords(identifier: &str) -> Option<TokenType> {

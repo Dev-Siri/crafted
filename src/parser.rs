@@ -1,0 +1,248 @@
+use anyhow::{Result, bail};
+
+use crate::{
+    expr::{BinaryExpr, Expr, GroupingExpr, LiteralExpr, UnaryExpr, Value},
+    token::{Token, TokenType},
+};
+
+pub struct Parser {
+    tokens: Vec<Token>,
+    current: usize,
+}
+
+impl Parser {
+    pub fn new(tokens: Vec<Token>) -> Self {
+        Self { tokens, current: 0 }
+    }
+
+    pub fn parse(&mut self) -> Result<Expr> {
+        self.expression()
+    }
+}
+
+trait Parse {
+    fn synchronize(&mut self);
+    fn consume_expect(&mut self, token_type: TokenType, message: &str) -> Result<Token>;
+    fn primary(&mut self) -> Result<Expr>;
+    fn unary(&mut self) -> Result<Expr>;
+    fn factor(&mut self) -> Result<Expr>;
+    fn term(&mut self) -> Result<Expr>;
+    fn comparison(&mut self) -> Result<Expr>;
+    fn consume(&mut self) -> Token;
+    fn is_end(&self) -> bool;
+    fn previous(&self) -> Token;
+    fn peek(&self) -> Token;
+    fn check(&self, token_type: TokenType) -> bool;
+    fn equality(&mut self) -> Result<Expr>;
+    fn match_types(&mut self, token_types: &[TokenType]) -> bool;
+    fn expression(&mut self) -> Result<Expr>;
+}
+
+impl Parse for Parser {
+    fn expression(&mut self) -> Result<Expr> {
+        self.equality()
+    }
+
+    fn equality(&mut self) -> Result<Expr> {
+        let mut expr = self.comparison()?;
+
+        while self.match_types(&[TokenType::BangEqual, TokenType::EqualEqual]) {
+            let operator = self.previous();
+            let right = self.comparison()?;
+            expr = Expr::Binary(BinaryExpr {
+                left: Box::new(expr),
+                operator,
+                right: Box::new(right),
+            })
+        }
+
+        Ok(expr)
+    }
+
+    fn match_types(&mut self, token_types: &[TokenType]) -> bool {
+        for token_type in token_types {
+            if self.check(*token_type) {
+                self.consume();
+                return true;
+            }
+        }
+
+        false
+    }
+
+    fn check(&self, token_type: TokenType) -> bool {
+        if self.is_end() {
+            return false;
+        }
+
+        self.peek().token_type == token_type
+    }
+
+    fn consume(&mut self) -> Token {
+        if !self.is_end() {
+            self.current += 1;
+        }
+
+        self.previous()
+    }
+
+    fn consume_expect(&mut self, token_type: TokenType, message: &str) -> Result<Token> {
+        if self.check(token_type) {
+            return Ok(self.consume());
+        }
+
+        if token_type == TokenType::Eof {
+            bail!("Parse Error: {} at end.", message);
+        }
+
+        bail!("Parse Error: {} at token {}.", message, self.current);
+    }
+
+    fn is_end(&self) -> bool {
+        self.peek().token_type == TokenType::Eof
+    }
+
+    fn peek(&self) -> Token {
+        self.tokens.get(self.current).cloned().unwrap_or(Token {
+            token_type: TokenType::Eof,
+            line: self.current,
+            text: "".to_string(),
+            literal: None,
+        })
+    }
+
+    fn previous(&self) -> Token {
+        self.tokens.get(self.current - 1).cloned().unwrap_or(Token {
+            token_type: TokenType::Eof,
+            line: self.current,
+            text: "".to_string(),
+            literal: None,
+        })
+    }
+
+    fn comparison(&mut self) -> Result<Expr> {
+        let mut expr = self.term()?;
+
+        while self.match_types(&[
+            TokenType::Greater,
+            TokenType::GreaterEqual,
+            TokenType::Less,
+            TokenType::LessEqual,
+        ]) {
+            let operator = self.previous();
+            let right = self.term()?;
+            expr = Expr::Binary(BinaryExpr {
+                left: Box::new(expr),
+                operator,
+                right: Box::new(right),
+            });
+        }
+
+        Ok(expr)
+    }
+
+    fn term(&mut self) -> Result<Expr> {
+        let mut expr = self.factor()?;
+
+        while self.match_types(&[TokenType::Minus, TokenType::Plus]) {
+            let operator = self.previous();
+            let right = self.factor()?;
+
+            expr = Expr::Binary(BinaryExpr {
+                left: Box::new(expr),
+                operator,
+                right: Box::new(right),
+            });
+        }
+
+        Ok(expr)
+    }
+
+    fn factor(&mut self) -> Result<Expr> {
+        let mut expr = self.unary()?;
+
+        while self.match_types(&[TokenType::Asterisk, TokenType::Slash]) {
+            let operator = self.previous();
+            let right = self.unary()?;
+
+            expr = Expr::Binary(BinaryExpr {
+                left: Box::new(expr),
+                operator,
+                right: Box::new(right),
+            });
+        }
+
+        Ok(expr)
+    }
+
+    fn unary(&mut self) -> Result<Expr> {
+        while self.match_types(&[TokenType::Bang, TokenType::Minus]) {
+            let operator = self.previous();
+            let right = self.unary()?;
+
+            return Ok(Expr::Unary(UnaryExpr {
+                operator,
+                right: Box::new(right),
+            }));
+        }
+
+        self.primary()
+    }
+
+    fn primary(&mut self) -> Result<Expr> {
+        if self.match_types(&[TokenType::False]) {
+            return Ok(Expr::Literal(LiteralExpr {
+                value: Value::Bool(false),
+            }));
+        }
+        if self.match_types(&[TokenType::True]) {
+            return Ok(Expr::Literal(LiteralExpr {
+                value: Value::Bool(true),
+            }));
+        }
+
+        if self.match_types(&[TokenType::Nil]) {
+            return Ok(Expr::Literal(LiteralExpr { value: Value::Nil }));
+        }
+
+        if self.match_types(&[TokenType::String, TokenType::Number]) {
+            if let Some(value) = self.previous().literal {
+                return Ok(Expr::Literal(LiteralExpr { value }));
+            }
+        }
+
+        if self.match_types(&[TokenType::LeftParen]) {
+            let expr = self.expression()?;
+            self.consume_expect(TokenType::RightBrace, "Expected ')' after expression")?;
+            return Ok(Expr::Grouping(GroupingExpr {
+                expression: Box::new(expr),
+            }));
+        }
+
+        bail!("Expected expression at line {}.", self.peek().line)
+    }
+
+    fn synchronize(&mut self) {
+        self.consume();
+
+        while !self.is_end() {
+            if self.previous().token_type == TokenType::Semicolon {
+                return;
+            }
+
+            match self.peek().token_type {
+                TokenType::Class
+                | TokenType::Fun
+                | TokenType::Var
+                | TokenType::For
+                | TokenType::If
+                | TokenType::While
+                | TokenType::Print
+                | TokenType::Return => return,
+                _ => {}
+            }
+
+            self.consume();
+        }
+    }
+}

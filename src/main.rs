@@ -6,6 +6,7 @@ use crate::runner::Runner;
 
 mod expr;
 mod lexer;
+mod parser;
 mod runner;
 mod token;
 

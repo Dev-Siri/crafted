@@ -6,7 +6,7 @@ use tokio::{
     io::{self, AsyncBufReadExt, BufReader},
 };
 
-use crate::lexer::Lexer;
+use crate::{lexer::Lexer, parser::Parser};
 
 pub struct Runner;
 
@@ -58,9 +58,14 @@ impl Execute for Runner {
 
         let tokens = lexer.scan()?;
 
-        for token in tokens {
+        for token in &tokens {
             println!("{:#?}", token);
         }
+
+        let mut parser = Parser::new(tokens);
+        let parsed = parser.parse()?;
+
+        println!("{:#?}", parsed);
 
         Ok(())
     }
