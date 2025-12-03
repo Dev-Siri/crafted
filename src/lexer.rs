@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 
-use crate::token::{Literal, Token, TokenType};
+use crate::token::{Literal, Token, TokenType, match_identifier_to_keywords};
 
 pub struct Lexer {
     source: String,
@@ -40,6 +40,7 @@ impl Lexer {
 }
 
 trait Lex {
+    fn lex_identifier(&mut self) -> Result<Token>;
     fn peek_next(&self) -> char;
     fn lex_number(&mut self) -> Result<Token>;
     fn lex_string(&mut self) -> Result<Token>;
@@ -140,6 +141,8 @@ impl Lex for Lexer {
             ch => {
                 if ch.is_numeric() {
                     return Ok(Some(self.lex_number()?));
+                } else if ch.is_alphabetic() {
+                    return Ok(Some(self.lex_identifier()?));
                 }
 
                 bail!("Unexpected character at line {}", self.line)
@@ -216,5 +219,17 @@ impl Lex for Lexer {
             TokenType::Number,
             Some(Literal::NumberLiteral(literal_value.parse()?)),
         ))
+    }
+
+    fn lex_identifier(&mut self) -> Result<Token> {
+        while self.peek().is_alphanumeric() {
+            self.consume();
+        }
+
+        let literal_value = self.source[self.start..self.current].trim();
+        let token_type =
+            match_identifier_to_keywords(literal_value).unwrap_or(TokenType::Identifier);
+
+        Ok(self.create_token(token_type, None))
     }
 }
