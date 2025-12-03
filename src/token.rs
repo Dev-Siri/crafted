@@ -66,7 +66,7 @@ pub fn match_identifier_to_keywords(identifier: &str) -> Option<TokenType> {
         "else" => TokenType::Else,
         "false" => TokenType::False,
         "for" => TokenType::For,
-        "fun" => TokenType::Fun,
+        "func" => TokenType::Fun,
         "if" => TokenType::If,
         "nil" => TokenType::Nil,
         "or" => TokenType::Or,
