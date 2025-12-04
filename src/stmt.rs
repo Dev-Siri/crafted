@@ -41,3 +41,11 @@ impl Stmt {
         Ok(())
     }
 }
+
+impl Program {
+    pub fn run(&self) -> Result<()> {
+        Ok(for stmt in &self.statements {
+            stmt.eval()?;
+        })
+    }
+}

@@ -2,7 +2,7 @@ use anyhow::{Result, bail};
 
 use crate::{
     expr::{BinaryExpr, Expr, GroupingExpr, LiteralExpr, UnaryExpr, Value},
-    stmt::{ExprStmt, PrintStmt, Stmt},
+    stmt::{ExprStmt, PrintStmt, Program, Stmt},
     token::{Token, TokenType},
 };
 
@@ -16,7 +16,7 @@ impl Parser {
         Self { tokens, current: 0 }
     }
 
-    pub fn parse(&mut self) -> Result<Vec<Stmt>> {
+    pub fn parse(&mut self) -> Result<Program> {
         let mut statements: Vec<Stmt> = vec![];
 
         while !self.is_end() {
@@ -24,7 +24,7 @@ impl Parser {
             statements.push(stmt);
         }
 
-        Ok(statements)
+        Ok(Program { statements })
     }
 }
 
