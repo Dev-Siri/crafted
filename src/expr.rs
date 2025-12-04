@@ -63,6 +63,7 @@ impl Expr {
                 },
                 TokenType::Bang => match u.right.eval()? {
                     Value::Bool(boolean) => Value::Bool(!boolean),
+                    Value::Nil => Value::Bool(false),
                     val => bail!("Type Error: Cannot flip a {}.", val.as_str()),
                 },
                 _ => bail!("Invalid unary operator."),

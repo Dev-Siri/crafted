@@ -2,6 +2,7 @@ use anyhow::{Result, bail};
 
 use crate::{
     expr::{BinaryExpr, Expr, GroupingExpr, LiteralExpr, UnaryExpr, Value},
+    stmt::{ExprStmt, PrintStmt, Stmt},
     token::{Token, TokenType},
 };
 
@@ -15,13 +16,23 @@ impl Parser {
         Self { tokens, current: 0 }
     }
 
-    pub fn parse(&mut self) -> Result<Expr> {
-        self.expression()
+    pub fn parse(&mut self) -> Result<Vec<Stmt>> {
+        let mut statements: Vec<Stmt> = vec![];
+
+        while !self.is_end() {
+            let stmt = self.statement()?;
+            statements.push(stmt);
+        }
+
+        Ok(statements)
     }
 }
 
 trait Parse {
-    fn synchronize(&mut self);
+    fn expression_statement(&mut self) -> Result<Stmt>;
+    fn print_statement(&mut self) -> Result<Stmt>;
+    fn statement(&mut self) -> Result<Stmt>;
+    // fn synchronize(&mut self);
     fn consume_expect(&mut self, token_type: TokenType, message: &str) -> Result<Token>;
     fn primary(&mut self) -> Result<Expr>;
     fn unary(&mut self) -> Result<Expr>;
@@ -222,6 +233,7 @@ impl Parse for Parser {
         bail!("Expected expression at line {}.", self.peek().line)
     }
 
+    /*
     fn synchronize(&mut self) {
         self.consume();
 
@@ -244,5 +256,26 @@ impl Parse for Parser {
 
             self.consume();
         }
+    }
+     */
+
+    fn statement(&mut self) -> Result<Stmt> {
+        if self.match_types(&[TokenType::Print]) {
+            return self.print_statement();
+        }
+
+        self.expression_statement()
+    }
+
+    fn print_statement(&mut self) -> Result<Stmt> {
+        let value = self.expression()?;
+        self.consume_expect(TokenType::Semicolon, "Expected ';' after print.")?;
+        Ok(Stmt::Print(PrintStmt { expression: value }))
+    }
+
+    fn expression_statement(&mut self) -> Result<Stmt> {
+        let expr = self.expression()?;
+        self.consume_expect(TokenType::Semicolon, "Expected ';' after expression.")?;
+        Ok(Stmt::Expression(ExprStmt { expression: expr }))
     }
 }

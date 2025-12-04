@@ -8,6 +8,7 @@ mod expr;
 mod lexer;
 mod parser;
 mod runner;
+mod stmt;
 mod token;
 
 #[tokio::main]
