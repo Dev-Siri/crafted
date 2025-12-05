@@ -17,7 +17,7 @@ async fn main() -> Result<()> {
     let runner = Runner::new();
 
     if args.len() > 1 {
-        let Some(path) = args.get(0) else {
+        let Some(path) = args.get(1) else {
             bail!("Source file path is empty.")
         };
 

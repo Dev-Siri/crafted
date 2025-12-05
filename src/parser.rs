@@ -1,8 +1,8 @@
 use anyhow::{Result, bail};
 
 use crate::{
-    expr::{BinaryExpr, Expr, GroupingExpr, LiteralExpr, UnaryExpr, Value},
-    stmt::{ExprStmt, PrintStmt, Program, Stmt},
+    expr::{BinaryExpr, Expr, GroupingExpr, LiteralExpr, UnaryExpr, Value, VariableExpr},
+    stmt::{EnvironmentScope, ExprStmt, PrintStmt, Program, Stmt, VarStmt},
     token::{Token, TokenType},
 };
 
@@ -20,19 +20,23 @@ impl Parser {
         let mut statements: Vec<Stmt> = vec![];
 
         while !self.is_end() {
-            let stmt = self.statement()?;
+            let stmt = self.declaration()?;
             statements.push(stmt);
         }
 
-        Ok(Program { statements })
+        Ok(Program {
+            root: EnvironmentScope::new(),
+            statements,
+        })
     }
 }
 
 trait Parse {
+    fn variable_declaration(&mut self) -> Result<Stmt>;
+    fn declaration(&mut self) -> Result<Stmt>;
     fn expression_statement(&mut self) -> Result<Stmt>;
     fn print_statement(&mut self) -> Result<Stmt>;
     fn statement(&mut self) -> Result<Stmt>;
-    // fn synchronize(&mut self);
     fn consume_expect(&mut self, token_type: TokenType, message: &str) -> Result<Token>;
     fn primary(&mut self) -> Result<Expr>;
     fn unary(&mut self) -> Result<Expr>;
@@ -222,6 +226,12 @@ impl Parse for Parser {
             }
         }
 
+        if self.match_types(&[TokenType::Identifier]) {
+            return Ok(Expr::Variable(VariableExpr {
+                name: self.previous(),
+            }));
+        }
+
         if self.match_types(&[TokenType::LeftParen]) {
             let expr = self.expression()?;
             self.consume_expect(TokenType::RightParen, "Expected ')' after expression")?;
@@ -232,32 +242,6 @@ impl Parse for Parser {
 
         bail!("Expected expression at line {}.", self.peek().line)
     }
-
-    /*
-    fn synchronize(&mut self) {
-        self.consume();
-
-        while !self.is_end() {
-            if self.previous().token_type == TokenType::Semicolon {
-                return;
-            }
-
-            match self.peek().token_type {
-                TokenType::Class
-                | TokenType::Fun
-                | TokenType::Var
-                | TokenType::For
-                | TokenType::If
-                | TokenType::While
-                | TokenType::Print
-                | TokenType::Return => return,
-                _ => {}
-            }
-
-            self.consume();
-        }
-    }
-     */
 
     fn statement(&mut self) -> Result<Stmt> {
         if self.match_types(&[TokenType::Print]) {
@@ -277,5 +261,29 @@ impl Parse for Parser {
         let expr = self.expression()?;
         self.consume_expect(TokenType::Semicolon, "Expected ';' after expression.")?;
         Ok(Stmt::Expression(ExprStmt { expression: expr }))
+    }
+
+    fn declaration(&mut self) -> Result<Stmt> {
+        if self.match_types(&[TokenType::Var]) {
+            return self.variable_declaration();
+        }
+
+        self.statement()
+    }
+
+    fn variable_declaration(&mut self) -> Result<Stmt> {
+        let name = self.consume_expect(TokenType::Identifier, "Expected variable name.")?;
+
+        let mut initializer = None;
+        if self.match_types(&[TokenType::Equal]) {
+            initializer = Some(self.expression()?);
+        }
+
+        self.consume_expect(
+            TokenType::Semicolon,
+            "Expected ';' after variable declaration.",
+        )?;
+
+        Ok(Stmt::Var(VarStmt { name, initializer }))
     }
 }

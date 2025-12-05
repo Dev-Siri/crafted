@@ -1,6 +1,9 @@
 use anyhow::{Result, bail};
 
-use crate::token::{Token, TokenType};
+use crate::{
+    stmt::EnvironmentScope,
+    token::{Token, TokenType},
+};
 
 #[derive(Debug, Clone)]
 pub enum Expr {
@@ -8,6 +11,7 @@ pub enum Expr {
     Grouping(GroupingExpr),
     Literal(LiteralExpr),
     Unary(UnaryExpr),
+    Variable(VariableExpr),
 }
 
 #[derive(Debug, Clone)]
@@ -33,6 +37,11 @@ pub struct UnaryExpr {
     pub right: Box<Expr>,
 }
 
+#[derive(Debug, Clone)]
+pub struct VariableExpr {
+    pub name: Token,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     String(String),
@@ -53,15 +62,16 @@ impl Value {
 }
 
 impl Expr {
-    pub fn eval(&self) -> Result<Value> {
+    pub fn eval(&self, scope: &mut EnvironmentScope) -> Result<Value> {
         Ok(match self {
+            Expr::Variable(v) => scope.get(&v.name.text).cloned()?,
             Expr::Literal(v) => v.value.clone(),
             Expr::Unary(u) => match u.operator.token_type {
-                TokenType::Minus => match u.right.eval()? {
+                TokenType::Minus => match u.right.eval(scope)? {
                     Value::Number(number) => Value::Number(-number),
                     val => bail!("Type Error: Cannot negate a {}.", val.as_str()),
                 },
-                TokenType::Bang => match u.right.eval()? {
+                TokenType::Bang => match u.right.eval(scope)? {
                     Value::Bool(boolean) => Value::Bool(!boolean),
                     Value::Nil => Value::Bool(false),
                     val => bail!("Type Error: Cannot flip a {}.", val.as_str()),
@@ -70,11 +80,11 @@ impl Expr {
             },
             Expr::Binary(b) => match b.operator.token_type {
                 TokenType::Minus => {
-                    let right = match b.right.eval()? {
+                    let right = match b.right.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!("Type Error: Cannot subtract a {}.", val.as_str()),
                     };
-                    let left = match b.left.eval()? {
+                    let left = match b.left.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!("Type Error: Cannot subtract a {}.", val.as_str()),
                     };
@@ -82,7 +92,7 @@ impl Expr {
                     Value::Number(left - right)
                 }
                 TokenType::Plus => {
-                    let evaled_values = (b.right.eval()?, b.left.eval()?);
+                    let evaled_values = (b.right.eval(scope)?, b.left.eval(scope)?);
 
                     if let (Value::String(right_str), Value::String(left_str)) = evaled_values {
                         return Ok(Value::String(format!("{}{}", left_str, right_str)));
@@ -99,11 +109,11 @@ impl Expr {
                     )
                 }
                 TokenType::Asterisk => {
-                    let right = match b.right.eval()? {
+                    let right = match b.right.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!("Type Error: Cannot multiply a {}.", val.as_str()),
                     };
-                    let left = match b.left.eval()? {
+                    let left = match b.left.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!("Type Error: Cannot multiply a {}.", val.as_str()),
                     };
@@ -111,11 +121,11 @@ impl Expr {
                     Value::Number(left * right)
                 }
                 TokenType::Slash => {
-                    let right = match b.right.eval()? {
+                    let right = match b.right.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!("Type Error: Cannot multiply a {}.", val.as_str()),
                     };
-                    let left = match b.left.eval()? {
+                    let left = match b.left.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!("Type Error: Cannot multiply a {}.", val.as_str()),
                     };
@@ -123,26 +133,26 @@ impl Expr {
                     Value::Number(left / right)
                 }
                 TokenType::EqualEqual => {
-                    let right = b.right.eval()?;
-                    let left = b.left.eval()?;
+                    let right = b.right.eval(scope)?;
+                    let left = b.left.eval(scope)?;
 
                     Value::Bool(left == right)
                 }
                 TokenType::BangEqual => {
-                    let right = b.right.eval()?;
-                    let left = b.left.eval()?;
+                    let right = b.right.eval(scope)?;
+                    let left = b.left.eval(scope)?;
 
                     Value::Bool(left != right)
                 }
                 TokenType::Greater => {
-                    let right = match b.right.eval()? {
+                    let right = match b.right.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!(
                             "Type Error: Cannot compare greatness of a {}.",
                             val.as_str()
                         ),
                     };
-                    let left = match b.left.eval()? {
+                    let left = match b.left.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!(
                             "Type Error: Cannot compare greatness of a {}.",
@@ -153,14 +163,14 @@ impl Expr {
                     Value::Bool(left > right)
                 }
                 TokenType::GreaterEqual => {
-                    let right = match b.right.eval()? {
+                    let right = match b.right.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!(
                             "Type Error: Cannot compare greater-than-equal of a {}.",
                             val.as_str()
                         ),
                     };
-                    let left = match b.left.eval()? {
+                    let left = match b.left.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!(
                             "Type Error: Cannot compare greater-than-equal of a {}.",
@@ -171,11 +181,11 @@ impl Expr {
                     Value::Bool(left >= right)
                 }
                 TokenType::Less => {
-                    let right = match b.right.eval()? {
+                    let right = match b.right.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!("Type Error: Cannot compare lessness of a {}.", val.as_str()),
                     };
-                    let left = match b.left.eval()? {
+                    let left = match b.left.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!("Type Error: Cannot compare lessness of a {}.", val.as_str()),
                     };
@@ -183,14 +193,14 @@ impl Expr {
                     Value::Bool(left < right)
                 }
                 TokenType::LessEqual => {
-                    let right = match b.right.eval()? {
+                    let right = match b.right.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!(
                             "Type Error: Cannot compare lesser-than-equal of a {}.",
                             val.as_str()
                         ),
                     };
-                    let left = match b.left.eval()? {
+                    let left = match b.left.eval(scope)? {
                         Value::Number(number) => number,
                         val => bail!(
                             "Type Error: Cannot compare lesser-than-equal of a {}.",
@@ -202,7 +212,7 @@ impl Expr {
                 }
                 _ => bail!("Invalid binary operator."),
             },
-            Expr::Grouping(g) => g.expression.eval()?,
+            Expr::Grouping(g) => g.expression.eval(scope)?,
         })
     }
 }
