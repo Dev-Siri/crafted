@@ -1,7 +1,9 @@
 use anyhow::{Result, bail};
 
 use crate::{
-    expr::{BinaryExpr, Expr, GroupingExpr, LiteralExpr, UnaryExpr, Value, VariableExpr},
+    expr::{
+        AssignExpr, BinaryExpr, Expr, GroupingExpr, LiteralExpr, UnaryExpr, Value, VariableExpr,
+    },
     stmt::{EnvironmentScope, ExprStmt, PrintStmt, Program, Stmt, VarStmt},
     token::{Token, TokenType},
 };
@@ -32,6 +34,7 @@ impl Parser {
 }
 
 trait Parse {
+    fn assignment(&mut self) -> Result<Expr>;
     fn variable_declaration(&mut self) -> Result<Stmt>;
     fn declaration(&mut self) -> Result<Stmt>;
     fn expression_statement(&mut self) -> Result<Stmt>;
@@ -55,7 +58,7 @@ trait Parse {
 
 impl Parse for Parser {
     fn expression(&mut self) -> Result<Expr> {
-        self.equality()
+        self.assignment()
     }
 
     fn equality(&mut self) -> Result<Expr> {
@@ -285,5 +288,25 @@ impl Parse for Parser {
         )?;
 
         Ok(Stmt::Var(VarStmt { name, initializer }))
+    }
+
+    fn assignment(&mut self) -> Result<Expr> {
+        let expr = self.equality()?;
+
+        if self.match_types(&[TokenType::Equal]) {
+            let equals = self.previous();
+            let value = self.assignment()?;
+
+            if let Expr::Variable(var) = expr {
+                return Ok(Expr::Assignment(AssignExpr {
+                    name: var.name,
+                    value: Box::new(value),
+                }));
+            }
+
+            bail!("Invalid assignment target at line {}.", equals.line);
+        }
+
+        Ok(expr)
     }
 }

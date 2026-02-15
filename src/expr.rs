@@ -12,6 +12,7 @@ pub enum Expr {
     Literal(LiteralExpr),
     Unary(UnaryExpr),
     Variable(VariableExpr),
+    Assignment(AssignExpr),
 }
 
 #[derive(Debug, Clone)]
@@ -42,6 +43,12 @@ pub struct VariableExpr {
     pub name: Token,
 }
 
+#[derive(Debug, Clone)]
+pub struct AssignExpr {
+    pub name: Token,
+    pub value: Box<Expr>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     String(String),
@@ -64,6 +71,11 @@ impl Value {
 impl Expr {
     pub fn eval(&self, scope: &mut EnvironmentScope) -> Result<Value> {
         Ok(match self {
+            Expr::Assignment(a) => {
+                let value = a.value.eval(scope)?;
+                scope.define(a.name.text.clone(), value.clone());
+                value
+            }
             Expr::Variable(v) => scope.get(&v.name.text).cloned()?,
             Expr::Literal(v) => v.value.clone(),
             Expr::Unary(u) => match u.operator.token_type {

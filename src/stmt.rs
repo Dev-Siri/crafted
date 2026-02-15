@@ -16,6 +16,7 @@ pub struct Program {
 
 #[derive(Debug, Clone)]
 pub struct EnvironmentScope {
+    pub enclosing: Option<Box<EnvironmentScope>>,
     pub scope: HashMap<String, Value>,
 }
 
@@ -80,14 +81,39 @@ impl Program {
 impl EnvironmentScope {
     pub fn new() -> Self {
         Self {
+            enclosing: None,
             scope: HashMap::new(),
+        }
+    }
+
+    pub fn new_with_encloser(scope: EnvironmentScope) -> Self {
+        Self {
+            enclosing: Some(Box::new(scope)),
+            scope: HashMap::new(),
+        }
+    }
+
+    pub fn define(&mut self, name: String, value: Value) -> Result<()> {
+        if self.scope.contains_key(&name) {
+            self.set(name, value.clone());
+            return Ok(());
+        }
+
+        let encloser = self.enclosing.as_deref_mut();
+
+        match encloser {
+            Some(enclosing) => enclosing.define(name, value),
+            None => bail!("'{}' cannot be reassigned because it doesn't exist.", name),
         }
     }
 
     pub fn get(&self, name: &String) -> Result<&Value> {
         match self.scope.get(name) {
             Some(var) => Ok(var),
-            None => bail!("Undefined variable '{}'.", name),
+            None => match self.enclosing.as_deref() {
+                Some(encloser) => Ok(encloser.get(name)?),
+                None => bail!("Undefined variable '{}'.", name),
+            },
         }
     }
 
