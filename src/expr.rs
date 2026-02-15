@@ -73,7 +73,7 @@ impl Expr {
         Ok(match self {
             Expr::Assignment(a) => {
                 let value = a.value.eval(scope)?;
-                scope.define(a.name.text.clone(), value.clone());
+                scope.define(a.name.text.clone(), value.clone())?;
                 value
             }
             Expr::Variable(v) => scope.get(&v.name.text).cloned()?,
